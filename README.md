@@ -1,33 +1,43 @@
-# M365 Migration Command Center
+# M365 Migration Command Center: Main UI Upgrade
 
-GitHub/Vercel-ready static application connected to an existing Supabase PostgreSQL database.
+This is a GitHub/Vercel-ready static frontend for the existing Supabase project `galzoqsmyipaaihukwts`.
 
-## Included
-- Executive KPI dashboard, phase progress, workload status
-- Interactive Gantt and milestone timeline
-- Migration wave cards and RAID heat map
-- Master Tracker with **Assign To** dropdown
-- **My Tasks** for the signed-in user, with status/progress updates
-- Email/password registration, Super Admin approval, real-time data refresh
+## New main navigation
+- Executive Dashboard
+- **Master Activities**: + Add Tasks, Filters, editable planned finish, Assign To (name only), status and completion
+- **Workload Schedules**: editable planned start and finish dates
+- **Milestones**: dedicated main tab
+- My Tasks, Gantt, Migration Waves, RAID Heat Map, Admin & Import
 
-## Deployment to existing Vercel project
-1. Back up your existing GitHub repository before replacing files.
-2. Upload `index.html`, `app.js`, `config.js`, `.gitignore`, `README.md` to the **root** of the repository connected to Vercel.
-3. In `config.js`, replace `REPLACE_WITH_YOUR_PUBLISHABLE_KEY` with your **existing public Supabase publishable key**. Do not use a secret or service_role key.
-4. Vercel framework preset: **Other**, no build command, output directory: root. Push to `main` to redeploy.
-5. Sign in using your existing approved Supabase account. The application reads the existing 295 records. **Do not reimport seed.json.**
-6. Test assigning a task to a member, opening their My Tasks tab, updating status and observing another session refresh.
+## Deployment
+1. Back up the current GitHub repository before replacing files.
+2. Replace root `index.html` and `app.js` with these files.
+3. **Keep the existing working `config.js`** with your Supabase publishable key. The supplied `config.js` is a placeholder only.
+4. Commit to the branch connected to Vercel and wait for deployment.
+5. Sign in and verify all three main tabs and an ad hoc task insertion.
 
-## Database prerequisite
-The **Assign To** feature depends on the `assign_master_activity` RPC and the approved-members profile SELECT policy from the previous `assignment_migration.sql`. If not already applied, run that migration once in Supabase SQL Editor. My Tasks needs no further schema changes.
+## Database prerequisites
+- `project_records` exists with `kind`, `record_id`, `data` (JSONB), `status`, `progress`.
+- The previous `assign_master_activity` RPC and approved-member profile policy exist.
+- Supabase RLS must allow approved members to update `data` and `status`/`progress` and **insert** master activities. The original starter schema's `admin can seed records` INSERT policy permits only admins to add tasks. To let approved members add tasks, apply the optional SQL below with appropriate project authorization:
 
-## Security
-- Keep the repository **private** because it represents an internal project.
-- Never commit `seed.json`, Excel inventory files, passwords, access tokens, or Supabase secret/service_role keys.
-- `config.js` uses only a public publishable key; Supabase RLS must remain enabled.
-- Email addresses are not verified under the requested login flow. Verify team member identity before approval.
-- Approved members can edit task statuses and progress, even when another member is assigned.
-- The UI is not a substitute for RLS. Test authorization with a pending user and a suspended user.
+  CREATE POLICY "approved members can add tasks" ON public.project_records FOR INSERT TO authenticated WITH CHECK (public.is_approved() AND kind = 'master_activities');
 
-## Scope
-This package contains source code only. It has **not** been deployed to GitHub/Vercel or connected to a live Supabase session by Copilot.
+  This broadens INSERT only for approved accounts and only for master activities. It does not grant anonymous access.
+- Date changes update JSONB values in `data` using the existing UPDATE policy.
+
+## Data behavior
+- Existing 295 records are preserved. Do not re-import `seed.json`.
+- New tasks receive unique IDs of the form `ADHOC-<UUID>`.
+- Assigned members appear by display name only, not email, in the Master Activities dropdown.
+- All approved members may edit task status and progress regardless of assignee.
+- Filters appear from the **Filters** button, next to **+ Add Tasks**.
+- Supabase Realtime refreshes connected clients after record changes when configured.
+
+## Security and testing
+- Keep the repo private for internal project use, even if it currently is public.
+- Never commit the seed file, workbook inventory, password, or Supabase secret/service_role key.
+- Email ownership is not verified in the requested login flow. Independently verify team members before approval.
+- Test admin and approved-member task creation, date editing, pending-member denial, and cross-browser updates.
+
+The package has not been pushed to GitHub or deployed to Vercel by Copilot.
